@@ -46,6 +46,15 @@ DEFAULTS = dict(
     penalty_crash=50.0,
     penalty_lost=30.0,
     penalty_hard_landing=10.0,
+    # --- optional flare shaping (OFF by default: w_flare=0 keeps the old reward exactly) ---
+    # Below flare_height on final, the allowed sink rate shrinks with height:
+    #   allowed = flare_min_sink + flare_k * h      (e.g. 1.5 m/s at 4 m, 1.0 at 2 m, 0.5 at 0 m)
+    # and every m/s above it costs w_flare per step. The glide-slope altitude penalty (w_alt) is
+    # switched off down there, because a real flare MEANS leaving the glide slope upwards.
+    w_flare=0.0,
+    flare_height=5.0,     # m above the runway where the flare starts
+    flare_k=0.25,         # (m/s) of allowed sink per metre of height
+    flare_min_sink=0.5,   # m/s allowed just before the wheels touch
 )
 
 
@@ -174,8 +183,11 @@ class PlaneEnv(gym.Env):
         # 2) tracking penalties: stay on the line, at the line's altitude, at the leg's speed
         on_rwy_roll = s.on_ground and seg.phase == "takeoff"
         r -= c["w_cross"] * min(abs(cross) / (5 if on_rwy_roll else 20), 3)
+        in_flare = (c["w_flare"] > 0 and seg.phase == "land" and not s.on_ground
+                    and s.h < c["flare_height"])
         if not s.on_ground:
-            r -= c["w_alt"] * min(abs(s.h - h_ref) / 10, 3)
+            if not in_flare:
+                r -= c["w_alt"] * min(abs(s.h - h_ref) / 10, 3)
             r -= c["w_speed"] * min(abs(s.V - seg.v_ref) / 5, 3)
             r -= c["w_bank"] * (s.phi / p.bank_max) ** 2
         # 3) smooth controls (real servos and passengers hate bang-bang)
@@ -186,6 +198,10 @@ class PlaneEnv(gym.Env):
         # 5) near the ground on final: sinking fast is bad (teaches the flare)
         if seg.phase == "land" and not s.on_ground and s.h < 5:
             r -= 0.1 * max(0.0, -s.vel[2] - c["land_max_sink"])
+        # 6) optional flare shaping (see w_flare above)
+        if in_flare:
+            allowed = c["flare_min_sink"] + c["flare_k"] * max(s.h, 0.0)
+            r -= c["w_flare"] * min(max(0.0, -s.vel[2] - allowed), 3.0)
 
         # --- touchdown judging
         if "touchdown" in events:

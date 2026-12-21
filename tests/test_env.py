@@ -59,3 +59,32 @@ def test_circuit_closes_on_the_runway():
         assert np.allclose(s1.b, s2.a)
     assert segs[0].phase == "takeoff" and segs[-1].phase == "land"
     assert ms.on_runway(segs[-1].b[0], segs[-1].b[1])
+
+
+def _flare_pair(w_flare, sink):
+    """Same plane, 2 m above the runway on final, sinking at `sink` m/s: reward with/without the flare term."""
+    rewards = []
+    for wf in (0.0, w_flare):
+        env = PlaneEnv(task="land", w_flare=wf)
+        env.reset(seed=0)
+        s = env.s
+        s.x, s.y, s.h, s.psi, s.phi, s.V = -110.0, 0.0, 2.0, 0.0, 0.0, 15.0
+        s.gamma = -np.arcsin(sink / s.V)
+        s.vel = np.array([s.V * np.cos(s.gamma), 0.0, -sink])
+        obs, r, *_ = env.step(np.zeros(3))
+        rewards.append((obs, r))
+    return rewards
+
+
+def test_flare_term_is_off_by_default_and_keeps_the_observation():
+    env = PlaneEnv(task="land")
+    assert env.cfg["w_flare"] == 0.0
+    (o0, _), (o1, _) = _flare_pair(0.5, sink=2.0)
+    assert np.allclose(o0, o1)          # same obs: --init from older runs still works
+
+
+def test_flare_term_punishes_sinking_fast_near_the_ground():
+    (_, r_off), (_, r_on) = _flare_pair(0.5, sink=2.5)
+    assert r_on < r_off - 0.3
+    (_, r_off), (_, r_on) = _flare_pair(0.5, sink=0.3)   # gentle flare: no flare penalty
+    assert r_on >= r_off
