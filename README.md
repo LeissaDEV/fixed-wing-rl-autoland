@@ -4,7 +4,23 @@ The idea for this model came from the SİHA (armed UAV) team at my school, so it
 But it is the first model I ever trained, so it means a lot to me.
 
 A small fixed-wing plane learns with PPO, in a simplified simulator, to take off from the runway, fly a fixed traffic
-pattern in wind and land back on the same runway. Below is the lab notebook of every run I trained, in order.
+pattern in wind and land back on the same runway. Further down is the lab notebook of every run I trained, in order.
+
+![A full flight in the viewer: takeoff, traffic pattern, landing (2x speed)](docs/flight.gif)
+
+## Result
+
+Best model: `targon_land2`. Success = a soft landing on the runway after a full flight.
+
+| Max wind (m/s) / gust | RL (`targon_land2`) | Classic autopilot |
+|---|---|---|
+| 4 / 0.8 (earlier training stages) | **100%** | 85% |
+| 6 / 1.2 (trained here) | **100%** | 51% |
+| 8 / 1.4 (never seen in training) | **98%** | 30% |
+
+This is a **simplified simulator** (not a full 6-DOF flight model), and the baseline is a **simple hand-tuned P-controller
+autopilot**, not ArduPilot or a well-tuned PID. Wind 4 and 8 rows are over 500 episodes, the wind 6 row over 100.
+The autopilot's wind 4 number is from 100 episodes.
 
 > The terminal commands are at the bottom of this page.
 
