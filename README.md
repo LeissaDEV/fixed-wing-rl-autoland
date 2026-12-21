@@ -195,6 +195,18 @@ Takeoff → pattern → landing, one network.
 Finally, compare honestly with the classic autopilot: `evaluate.py` gives you both side by side on the same seeds.
 In which conditions is RL better, in which worse? Raise the wind to 6 (`--wind 6 --gust 1.2`): how do both break down?
 
+**Watch the episodes that failed.** A 1-in-100 crash is almost impossible to find by trying random seeds in the viewer.
+Add `--failures` and evaluate lists the seed and outcome of every failed RL / autopilot episode:
+```bash
+python src/evaluate.py runs/s5_mission --wind 6 --gust 1.2 --failures
+#   RL: 2 failed
+#     seed 10037  crash: touched down off the runway or too hard
+#     seed 10071  hard landing  sink 1.42 m/s
+```
+In the viewer pick the same run, pilot and task, "mission start" = runway (or random leg if you used `--random-start`),
+the same wind and gust, and type that seed. You see exactly that episode: same wind, same gusts, same actions.
+(The seeds and outcomes above are only an example of the format.)
+
 ---
 
 ## M6: Reward engineering experiments (this is where the real learning is)
@@ -239,7 +251,7 @@ src/plane/mission.py    runway, pattern waypoints, position relative to the line
 src/plane/env.py        Gymnasium env: tasks, observation, reward, termination   <- read this one the most
 src/plane/autopilot.py  classic autopilot (the baseline)
 src/train.py            PPO training (--task, --init, --wind, --gust, --steps)
-src/evaluate.py         RL vs autopilot vs random, on the same seeds
+src/evaluate.py         RL vs autopilot vs random, on the same seeds (--failures: seeds to replay)
 src/viewer.py           browser viewer, http://localhost:8001
 configs/ppo.yaml        PPO settings + env settings
 tests/test_env.py       physics and task tests

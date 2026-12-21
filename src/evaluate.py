@@ -3,6 +3,10 @@
   python src/evaluate.py runs/s1_cruise                 # on the task it was trained on
   python src/evaluate.py runs/s3_land --task mission     # same pilot, harder exam
   python src/evaluate.py runs/s3_land --wind 5 --gust 1  # same pilot, windier day
+  python src/evaluate.py runs/s5_mission --failures      # + list the seed of every failed episode
+
+With --failures, type a listed seed into the viewer (same run, task, wind, gust, mission start)
+and you watch exactly that episode.
 """
 import argparse
 import sys
@@ -26,6 +30,8 @@ ap.add_argument("--gust", type=float)
 ap.add_argument("--random-start", action="store_true",
                 help="mission only: start on a random leg like in training (default: full flight from the runway)")
 ap.add_argument("--seed0", type=int, default=10_000, help="eval seeds start here (training never used them)")
+ap.add_argument("--failures", action="store_true",
+                help="list seed + outcome of every failed RL / autopilot episode, to replay in the viewer")
 a = ap.parse_args()
 
 cfg = yaml.safe_load(open(a.run / "config.yaml"))
@@ -56,6 +62,7 @@ pilots = {
 }
 print(f"task={env_cfg['task']} wind={env_cfg.get('wind_max', 0)} gust={env_cfg.get('gust_sigma', 0)} "
       f"episodes={a.episodes}")
+failed = {}
 for name, pol in pilots.items():
     rows = [run(pol, a.seed0 + i) for i in range(a.episodes)]
     res = np.array([r[:5] for r in rows], dtype=float)
@@ -63,3 +70,16 @@ for name, pol in pilots.items():
     sink = np.nanmean(res[:, 4]) if np.isfinite(res[:, 4]).any() else float("nan")
     print(f"{name:10s} success {100 * res[:, 1].mean():5.1f}%  crash {100 * res[:, 2].mean():5.1f}%  "
           f"reward {res[:, 0].mean():7.1f}  touchdown sink {sink:4.2f} m/s   {dict(outcomes)}")
+    if a.failures and name != "random":
+        failed[name] = [(a.seed0 + i, r[5], r[4]) for i, r in enumerate(rows) if not r[1]]
+
+if a.failures:
+    start = ("random leg" if a.random_start else "runway") if env_cfg["task"] == "mission" else "-"
+    print(f"\nFailed episodes. Replay in the viewer with: run={a.run.name} task={env_cfg['task']} "
+          f"mission start={start} wind={env_cfg.get('wind_max', 0)} gust={env_cfg.get('gust_sigma', 0)}, "
+          f"pilot as listed, seed as listed.")
+    for name, fails in failed.items():
+        print(f"{name}: {len(fails)} failed" + ("" if fails else " (none)"))
+        for seed, outcome, sink in fails:
+            extra = f"  sink {sink:.2f} m/s" if np.isfinite(sink) else ""
+            print(f"  seed {seed}  {outcome}{extra}")
