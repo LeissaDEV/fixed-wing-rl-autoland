@@ -1,0 +1,25 @@
+batch_size: 512
+clip_range: 0.2
+ent_coef: 0.0
+env:
+  bonus_early_touchdown: 20.0
+  flare_height: 5.0
+  flare_k: 0.25
+  flare_min_sink: 0.5
+  gust_sigma: 1.2
+  task: mission
+  w_flare: 0.5
+  w_float: 0.05
+  wind_max: 6.0
+gae_lambda: 0.95
+gamma: 0.995
+init: runs/targon_flare2
+learning_rate: 0.0003
+n_envs: 8
+n_epochs: 10
+n_steps: 1024
+net_arch:
+- 128
+- 128
+seed: 0
+total_timesteps: 1000000

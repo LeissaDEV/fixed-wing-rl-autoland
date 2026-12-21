@@ -1,4 +1,8 @@
-runs/
+runs/*
+!runs/targon_land2/
+runs/targon_land2/*
+!runs/targon_land2/model.zip
+!runs/targon_land2/config.yaml
 __pycache__/
 *.pyc
 .venv/

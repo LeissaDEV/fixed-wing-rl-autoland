@@ -1,7 +1,7 @@
-# Targon: an RL plane that takes off, flies the circuit and lands
+# Fixed-wing RL autoland: takeoff, traffic pattern and landing in gusty wind
 
-The idea for this model came from the SİHA (armed UAV) team at my school, so it doesn't have much practical use.
-But it is the first model I ever trained, so it means a lot to me.
+The idea for this model (I call it Targon) came from the SİHA (armed UAV) team at my school. It is a simulation,
+not an autopilot you could put on a real plane, but it is one of the first models I ever trained, so it means a lot to me.
 
 A small fixed-wing plane learns with PPO, in a simplified simulator, to take off from the runway, fly a fixed traffic
 pattern in wind and land back on the same runway. Further down is the lab notebook of every run I trained, in order.
