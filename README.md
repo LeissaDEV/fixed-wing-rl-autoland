@@ -116,15 +116,17 @@ s1_cruise -> s1_wind -> s2_circuit -> s3_land -> s3_land_wind -> s4_takeoff -> s
 
 ### One-time setup
 ```bash
-python3 -m venv ~/.venvs/rover                # create the Python environment (outside the project folder)
-source ~/.venvs/rover/bin/activate
+git clone https://github.com/LeissaDEV/plane-rl.git
+cd plane-rl
+python3 -m venv .venv                         # create the Python environment
+source .venv/bin/activate
 pip install -r requirements.txt               # install the libraries (stable-baselines3, gymnasium, torch...)
 ```
 
 ### First thing in every new terminal tab
 ```bash
-cd ~/Coding:Projects/AIML/UYGULAMA/plane-rl   # go to the project folder (or wherever you cloned it)
-source ~/.venvs/rover/bin/activate            # activate the Python environment; you should see (rover) at the start of the line
+cd plane-rl                                   # go to the project folder (wherever you cloned it)
+source .venv/bin/activate                     # activate the Python environment; you should see (.venv) at the start of the line
 ```
 If you skip this you get "python not found".
 
