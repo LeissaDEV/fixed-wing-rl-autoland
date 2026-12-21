@@ -1,0 +1,25 @@
+# ppo_flare.yaml + anti-float (see README "Teaching the flare"). Use it when the flare-trained pilot
+# floats above the runway and overshoots instead of touching down.
+#   python src/train.py --name targon_land2 --config configs/ppo_flare_nofloat.yaml --init runs/targon_flare2 --steps 1000000
+total_timesteps: 1000000
+n_envs: 8
+n_steps: 1024
+batch_size: 512
+n_epochs: 10
+learning_rate: 0.0003
+gamma: 0.995
+gae_lambda: 0.95
+clip_range: 0.2
+ent_coef: 0.0
+net_arch: [128, 128]
+seed: 0
+env:
+  task: mission
+  wind_max: 6.0
+  gust_sigma: 1.2
+  w_flare: 0.5
+  flare_height: 5.0
+  flare_k: 0.25
+  flare_min_sink: 0.5
+  w_float: 0.05                 # per step below 5 m past the aim point, x(1 + metres past/100). A full float costs ~15
+  bonus_early_touchdown: 20.0   # good landing at the aim point: +20, fading to 0 at mid-runway

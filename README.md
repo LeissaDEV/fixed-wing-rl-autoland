@@ -253,6 +253,23 @@ Compare with the run you started from on the **same** commands: success, `hard l
 Note: the `reward` column is not comparable between runs with and without `w_flare` (the reward itself changed).
 Then try `w_flare: 1.0` or `flare_height: 8` as a second experiment, one change at a time.
 
+**Side effect to watch for: floating.** A pilot trained with `w_flare` can learn that the safest way to never sink
+too fast is to never touch down: it flares, then floats half a metre above the runway all the way to the end
+(`overshot: never touched down`). That is reward hacking: you rewarded "soft", and it found "never".
+Two more options (also off by default) close that loophole:
+- `w_float`: every step below `flare_height` past the aim point costs `w_float * (1 + metres past / 100)`,
+- `bonus_early_touchdown`: a good landing at the aim point earns this much extra, fading to 0 at mid-runway.
+
+`configs/ppo_flare_nofloat.yaml` has both on:
+```bash
+python src/train.py --name targon_land2 --config configs/ppo_flare_nofloat.yaml --init runs/targon_flare2 --steps 1000000
+python src/evaluate.py runs/targon_land2 --wind 6 --gust 1.2 --failures
+python src/evaluate.py runs/targon_land2 --wind 8 --gust 1.4 --failures
+```
+Look at the outcome counts: overshoots should drop **without** hard landings coming back.
+Note: in strong wind some overshoots are physics, not the policy. With an 8 m/s tailwind the ground speed is ~23 m/s
+and the runway past the aim point is only 250 m (~11 s); the classic autopilot overshoots too.
+
 ---
 
 ## Reading the curves
@@ -278,6 +295,7 @@ src/evaluate.py         RL vs autopilot vs random, on the same seeds (--failures
 src/viewer.py           browser viewer, http://localhost:8001
 configs/ppo.yaml        PPO settings + env settings
 configs/ppo_flare.yaml  same, plus the flare reward (w_flare), mission in wind 6
+configs/ppo_flare_nofloat.yaml  flare + anti-float (w_float, bonus_early_touchdown)
 tests/test_env.py       physics and task tests
 ```
 
