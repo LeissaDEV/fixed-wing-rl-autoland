@@ -1,4 +1,4 @@
-# Same PPO settings as ppo.yaml, plus the flare reward (see README "Teaching the flare").
+# Same PPO settings as ppo.yaml, plus the flare reward (see GUIDE.md "Teaching the flare").
 # Fine-tune an existing pilot with it:
 #   python src/train.py --name targon_flare --config configs/ppo_flare.yaml --init runs/targon_w6 --steps 1000000
 # The observation is unchanged, so --init works with any earlier run.

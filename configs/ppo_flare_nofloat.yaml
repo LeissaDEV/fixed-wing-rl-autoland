@@ -1,4 +1,4 @@
-# ppo_flare.yaml + anti-float (see README "Teaching the flare"). Use it when the flare-trained pilot
+# ppo_flare.yaml + anti-float (see GUIDE.md "Teaching the flare"). Use it when the flare-trained pilot
 # floats above the runway and overshoots instead of touching down.
 #   python src/train.py --name targon_land2 --config configs/ppo_flare_nofloat.yaml --init runs/targon_flare2 --steps 1000000
 total_timesteps: 1000000
