@@ -41,7 +41,7 @@ s1_cruise -> s1_wind -> s2_circuit -> s3_land -> s3_land_wind -> s4_takeoff -> s
 ### 2. `s1_wind`: stable flight in wind
 - **Settings:** task cruise, w4 g0.8, init s1_cruise, 300k.
 - **Goal:** I trained this model to see whether it could learn to keep its balance in wind.
-- **Result:** It struggled to adapt to the wind.
+- **Result:** When I watched it, it struggled to adapt to the wind (not measured with evaluate).
 - **What we learned:** We could have trained it more.
 
 ### 3. `s2_circuit`: route following
