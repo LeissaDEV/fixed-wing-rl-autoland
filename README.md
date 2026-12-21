@@ -132,8 +132,8 @@ s1_cruise -> s1_wind -> s2_circuit -> s3_land -> s3_land_wind -> s4_takeoff -> s
 
 ### One-time setup
 ```bash
-git clone https://github.com/LeissaDEV/plane-rl.git
-cd plane-rl
+git clone https://github.com/LeissaDEV/fixed-wing-rl-autoland.git
+cd fixed-wing-rl-autoland
 python3 -m venv .venv                         # create the Python environment
 source .venv/bin/activate
 pip install -r requirements.txt               # install the libraries (stable-baselines3, gymnasium, torch...)
@@ -141,7 +141,7 @@ pip install -r requirements.txt               # install the libraries (stable-ba
 
 ### First thing in every new terminal tab
 ```bash
-cd plane-rl                                   # go to the project folder (wherever you cloned it)
+cd fixed-wing-rl-autoland                     # go to the project folder (wherever you cloned it)
 source .venv/bin/activate                     # activate the Python environment; you should see (.venv) at the start of the line
 ```
 If you skip this you get "python not found".
