@@ -55,6 +55,14 @@ DEFAULTS = dict(
     flare_height=5.0,     # m above the runway where the flare starts
     flare_k=0.25,         # (m/s) of allowed sink per metre of height
     flare_min_sink=0.5,   # m/s allowed just before the wheels touch
+    # --- optional anti-float (OFF by default). The flare reward alone can teach the plane to
+    # float just above the runway and never touch down (all flare, no landing -> overshoot).
+    # w_float: per-step cost of being airborne below flare_height PAST the aim point,
+    #          growing with how far past it you are (x 1 per 100 m).
+    # bonus_early_touchdown: extra bonus for a good landing near the aim point, fading to 0
+    #          at the middle of the runway (x = 0).
+    w_float=0.0,
+    bonus_early_touchdown=0.0,
 )
 
 
@@ -202,6 +210,10 @@ class PlaneEnv(gym.Env):
         if in_flare:
             allowed = c["flare_min_sink"] + c["flare_k"] * max(s.h, 0.0)
             r -= c["w_flare"] * min(max(0.0, -s.vel[2] - allowed), 3.0)
+        # 7) optional anti-float (see w_float above)
+        if (c["w_float"] > 0 and seg.phase == "land" and not s.on_ground
+                and s.h < c["flare_height"] and s.x > ms.TOUCHDOWN_X):
+            r -= c["w_float"] * (1.0 + (s.x - ms.TOUCHDOWN_X) / 100.0)
 
         # --- touchdown judging
         if "touchdown" in events:
@@ -216,6 +228,8 @@ class PlaneEnv(gym.Env):
                     success, outcome = True, "landed"
                     q = 1 - td["sink"] / c["land_max_sink"]
                     r += c["bonus_success"] * (1 + 0.5 * q + 0.5 * (1 - abs(td["y"]) / ms.RUNWAY_HALF_WIDTH))
+                    early = np.clip(1 - (td["x"] - ms.TOUCHDOWN_X) / (0.0 - ms.TOUCHDOWN_X), 0, 1)
+                    r += c["bonus_early_touchdown"] * early
                 else:
                     outcome = "hard landing"
                     r -= c["penalty_hard_landing"]

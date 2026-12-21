@@ -88,3 +88,18 @@ def test_flare_term_punishes_sinking_fast_near_the_ground():
     assert r_on < r_off - 0.3
     (_, r_off), (_, r_on) = _flare_pair(0.5, sink=0.3)   # gentle flare: no flare penalty
     assert r_on >= r_off
+
+
+def _float_reward(**cfg):
+    """Plane 0.5 m above the runway, 100 m past the aim point, level: one step's reward."""
+    env = PlaneEnv(task="land", w_flare=0.5, **cfg)
+    env.reset(seed=0)
+    s = env.s
+    s.x, s.y, s.h, s.psi, s.phi, s.V, s.gamma = ms.TOUCHDOWN_X + 100, 0.0, 0.5, 0.0, 0.0, 15.0, 0.0
+    s.vel = np.array([15.0, 0.0, 0.0])
+    return env.step(np.zeros(3))[1]
+
+
+def test_anti_float_is_off_by_default_and_punishes_floating_when_on():
+    assert PlaneEnv(task="land").cfg["w_float"] == 0.0
+    assert _float_reward(w_float=0.05) < _float_reward() - 0.05
