@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Plane viewer</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --line: #262b35; --text: #e6e8ec; --dim: #8b93a3;
+    --blue: #5aa9ff; --green: #3ccf91; --red: #ff6b6b; --amber: #ffb84d; --violet: #b98bff; --sky: #2b5d8f; --earth: #6b4d2e;
+    --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Inter", sans-serif; }
+  header { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; padding: 12px 20px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--bg); z-index: 2; }
+  h1 { font-size: 15px; margin: 0 8px 0 0; }
+  label { color: var(--dim); font-size: 12px; display: flex; gap: 6px; align-items: center; }
+  select, input, button { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 9px; font: inherit; font-size: 13px; }
+  input[type=number] { width: 72px; }
+  button { cursor: pointer; }
+  button.primary { background: var(--blue); color: #08111f; border-color: var(--blue); font-weight: 600; }
+  button:hover { filter: brightness(1.15); }
+  main { display: grid; grid-template-columns: minmax(420px, 1.4fr) minmax(320px, 1fr); gap: 16px; padding: 16px 20px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+  .panel h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--dim); margin: 0 0 10px; font-weight: 600; }
+  canvas { display: block; width: 100%; background: #0b0d11; border-radius: 6px; }
+  #map { aspect-ratio: 16 / 10; }
+  #side { aspect-ratio: 16 / 5; margin-top: 10px; }
+  #horizon { aspect-ratio: 1; max-width: 220px; margin: 0 auto; border-radius: 50%; }
+  .right { display: grid; gap: 16px; align-content: start; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .stat { background: #0b0d11; border-radius: 8px; padding: 7px 10px; }
+  .stat b { display: block; font-family: var(--mono); font-size: 17px; font-weight: 600; }
+  .stat span { color: var(--dim); font-size: 11px; }
+  .row { display: grid; grid-template-columns: 90px 1fr 52px; gap: 10px; align-items: center; margin: 5px 0; font-size: 12.5px; }
+  .bar { position: relative; height: 12px; background: #0b0d11; border-radius: 3px; overflow: hidden; }
+  .bar .mid { position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--line); }
+  .bar .fill { position: absolute; top: 0; bottom: 0; border-radius: 3px; }
+  .val { font-family: var(--mono); text-align: right; }
+  .timeline { display: flex; gap: 10px; align-items: center; margin-top: 10px; }
+  .timeline input { flex: 1; }
+  .outcome { font-weight: 600; font-size: 15px; }
+  .ok { color: var(--green); } .bad { color: var(--red); } .meh { color: var(--amber); }
+  #curves { grid-column: 1 / -1; }
+  .charts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .charts canvas { aspect-ratio: 16 / 9; }
+  .note { color: var(--dim); font-size: 12px; margin: 8px 0 0; }
+  .err { color: var(--red); font-family: var(--mono); font-size: 12px; }
+  @media (max-width: 1000px) { main { grid-template-columns: 1fr; } .charts { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>✈ Plane viewer</h1>
+  <label>pilot <select id="pilot">
+    <option value="rl">RL policy (yours)</option>
+    <option value="autopilot">classic autopilot</option>
+    <option value="random">random</option>
+  </select></label>
+  <label>run <select id="run"></select></label>
+  <label>snapshot <select id="ckpt"></select></label>
+  <label>task <select id="task"><option value="">(run's task)</option>
+    <option>cruise</option><option>circuit</option><option>land</option><option>takeoff</option><option>mission</option></select></label>
+  <label>mission start <select id="start"><option value="runway">runway (full flight)</option><option value="random">random leg (like training)</option></select></label>
+  <label>wind m/s <input id="wind" type="number" step="0.5" min="0" placeholder="run"></label>
+  <label>gust <input id="gust" type="number" step="0.1" min="0" placeholder="run"></label>
+  <label>seed <input id="seed" type="number" value="10000"></label>
+  <button class="primary" id="go">New episode</button>
+  <button id="play">⏸</button>
+  <label>speed <select id="speed"><option>1</option><option selected>4</option><option>10</option><option>25</option></select></label>
+  <span id="err" class="err"></span>
+</header>
+<main>
+  <section class="panel">
+    <h2>Top view: route, runway, wind</h2>
+    <canvas id="map" width="1200" height="750"></canvas>
+    <canvas id="side" width="1200" height="375"></canvas>
+    <p class="note">Top: grey = planned route (current leg bright), green = runway, blue line = flown path, arrow = wind.
+      Bottom: altitude over time. Dashed = altitude the route asks for, blue = actual.</p>
+    <div class="timeline"><span id="tlabel" class="val">0.0 s</span><input id="t" type="range" min="0" max="0" value="0"></div>
+  </section>
+  <div class="right">
+    <section class="panel">
+      <h2>Episode</h2>
+      <div class="outcome" id="outcome">-</div>
+      <div class="stats" style="margin-top:10px">
+        <div class="stat"><b id="sLeg">-</b><span>current leg</span></div>
+        <div class="stat"><b id="sV">-</b><span>airspeed m/s (target)</span></div>
+        <div class="stat"><b id="sH">-</b><span>altitude m (target)</span></div>
+        <div class="stat"><b id="sVz">-</b><span>vertical speed m/s</span></div>
+        <div class="stat"><b id="sX">-</b><span>off the line m</span></div>
+        <div class="stat"><b id="sR">-</b><span>total reward</span></div>
+      </div>
+      <p class="note" id="tdNote"></p>
+    </section>
+    <section class="panel">
+      <h2>Attitude (artificial horizon)</h2>
+      <canvas id="horizon" width="440" height="440"></canvas>
+      <p class="note">Tilt = bank. Up/down = pitch (path angle + angle of attack). Red "STALL" when alpha is past 14°.</p>
+    </section>
+    <section class="panel">
+      <h2>Actions (what the policy outputs, -1..1)</h2>
+      <div id="acts"></div>
+      <div class="row"><span>step reward</span><div class="bar"><div class="mid"></div><div class="fill" id="rbar"></div></div><span class="val" id="rval">-</span></div>
+    </section>
+  </div>
+  <section class="panel" id="curves">
+    <h2>Learning curves (<span id="cRun">-</span>, live while training, mean of last 100 episodes)</h2>
+    <div class="charts"><canvas id="c1" width="600" height="338"></canvas><canvas id="c2" width="600" height="338"></canvas><canvas id="c3" width="600" height="338"></canvas></div>
+    <p class="note" id="cNote"></p>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+let runs = [], ep = null, k = 0, playing = true, acc = 0, last = 0;
+const ACTS = [["alpha cmd", "nose up/down"], ["bank cmd", "roll left/right"], ["throttle", "power"]];
+$("acts").innerHTML = ACTS.map((a, i) => `<div class="row"><span>${a[0]}</span><div class="bar"><div class="mid"></div><div class="fill" id="a${i}"></div></div><span class="val" id="av${i}">-</span></div>`).join("");
+
+function setBar(id, v, color) {
+  const el = $(id), c = Math.max(-1, Math.min(1, v));
+  el.style.left = (c >= 0 ? 50 : 50 + c * 50) + "%"; el.style.width = Math.abs(c) * 50 + "%"; el.style.background = color;
+}
+async function api(path) {
+  const r = await fetch(path); const j = await r.json();
+  if (!r.ok) throw new Error(j.error || r.status); return j;
+}
+async function loadRuns(keep) {
+  runs = await api("/api/runs");
+  const prev = $("run").value;
+  $("run").innerHTML = runs.length ? runs.map(r => `<option>${r.name}</option>`).join("") : `<option value="">(no runs yet)</option>`;
+  if (keep && runs.some(r => r.name === prev)) $("run").value = prev;
+  fillCkpts(keep ? $("ckpt").value : null);
+}
+function fillCkpts(prev) {
+  const r = runs.find(r => r.name === $("run").value);
+  const c = r ? r.checkpoints : [];
+  $("ckpt").innerHTML = c.map(c => `<option value="${c.id}">${c.steps === null ? "final model" : (c.steps / 1000).toFixed(0) + "k steps"}</option>`).join("");
+  if (prev && c.some(x => x.id === prev)) $("ckpt").value = prev; else if (c.length) $("ckpt").value = c[c.length - 1].id;
+  $("cRun").textContent = r ? r.name : "-";
+}
+async function newEpisode() {
+  $("err").textContent = "";
+  const pilot = $("pilot").value;
+  if (pilot === "rl" && !$("ckpt").value) { $("err").textContent = "no trained run yet: pick classic autopilot or random, or train first"; return; }
+  const q = new URLSearchParams({ pilot, run: $("run").value, ckpt: $("ckpt").value, seed: $("seed").value,
+    task: $("task").value, start: $("start").value, wind: $("wind").value, gust: $("gust").value });
+  try { ep = await api("/api/episode?" + q); } catch (e) { $("err").textContent = e.message; return; }
+  k = 0; acc = 0; $("t").max = ep.frames.length - 1;
+  const o = ep.outcome || "-";
+  $("outcome").textContent = `${ep.task}: ${o}  (${(ep.frames.length * ep.dt).toFixed(1)} s, wind ≤ ${ep.wind_max} m/s)`;
+  $("outcome").className = "outcome " + (ep.success ? "ok" : /crash|lost|overshot|hard/.test(o) ? "bad" : "meh");
+  const td = ep.touchdown;
+  $("tdNote").textContent = td ? `Touchdown: sink ${td.sink.toFixed(2)} m/s, bank ${td.bank_deg.toFixed(1)}°, ${Math.abs(td.y).toFixed(1)} m off centreline, at x=${td.x.toFixed(0)} m` : "";
+  bounds(); draw();
+}
+
+// ---------- map ----------
+let B = null;
+function bounds() {
+  let xs = [ep.runway.x[0], ep.runway.x[1]], ys = [-30, 30];
+  ep.segs.forEach(s => { xs.push(s.a[0], s.b[0]); ys.push(s.a[1], s.b[1]); });
+  ep.frames.forEach(f => { xs.push(f.x); ys.push(f.y); });
+  let [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const pad = 60; x0 -= pad; x1 += pad; y0 -= pad; y1 += pad;
+  const W = 1200, H = 750, s = Math.min(W / (x1 - x0), H / (y1 - y0));
+  B = { s, ox: (W - s * (x1 - x0)) / 2 - s * x0, oy: (H - s * (y1 - y0)) / 2 + s * y1 };
+}
+const P = (x, y) => [B.ox + B.s * x, B.oy - B.s * y];
+function drawMap() {
+  const c = $("map").getContext("2d"), f = ep.frames[k];
+  c.clearRect(0, 0, 1200, 750);
+  // grid every 100 m
+  c.strokeStyle = "#151922"; c.lineWidth = 1;
+  for (let g = -3000; g <= 3000; g += 100) {
+    let [a] = P(g, 0); c.beginPath(); c.moveTo(a, 0); c.lineTo(a, 750); c.stroke();
+    let [, b] = P(0, g); c.beginPath(); c.moveTo(0, b); c.lineTo(1200, b); c.stroke();
+  }
+  // runway
+  const rw = ep.runway; let [ax, ay] = P(rw.x[0], rw.half_width), [bx, by] = P(rw.x[1], -rw.half_width);
+  c.fillStyle = "#1f3b2c"; c.fillRect(ax, ay, bx - ax, by - ay);
+  c.strokeStyle = css("--green"); c.strokeRect(ax, ay, bx - ax, by - ay);
+  let [tx, ty] = P(rw.touchdown_x, 0); c.fillStyle = css("--green"); c.fillRect(tx - 2, ty - 8, 4, 16);
+  // route
+  ep.segs.forEach((s, i) => {
+    const [x1, y1] = P(s.a[0], s.a[1]), [x2, y2] = P(s.b[0], s.b[1]);
+    c.strokeStyle = i === f.leg ? "#c9d1e0" : "#3a4150"; c.lineWidth = i === f.leg ? 2.5 : 1.5;
+    c.setLineDash(s.phase === "land" ? [8, 6] : []); c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
+    c.setLineDash([]); c.fillStyle = "#8b93a3"; c.beginPath(); c.arc(x2, y2, 4, 0, 7); c.fill();
+    c.font = "12px sans-serif"; c.fillText(`${s.name} (${Math.round(s.b[2])} m)`, (x1 + x2) / 2 + 6, (y1 + y2) / 2 - 6);
+  });
+  // flown path
+  c.strokeStyle = css("--blue"); c.lineWidth = 2; c.beginPath();
+  for (let i = 0; i <= k; i++) { const [x, y] = P(ep.frames[i].x, ep.frames[i].y); i ? c.lineTo(x, y) : c.moveTo(x, y); }
+  c.stroke();
+  // plane
+  const [px, py] = P(f.x, f.y); c.save(); c.translate(px, py); c.rotate(-f.psi);
+  c.fillStyle = f.ground ? css("--amber") : "#fff";
+  c.beginPath(); c.moveTo(14, 0); c.lineTo(-8, -10); c.lineTo(-4, 0); c.lineTo(-8, 10); c.closePath(); c.fill(); c.restore();
+  // wind arrow (top-left)
+  const wl = Math.hypot(f.wind[0], f.wind[1]);
+  c.fillStyle = css("--dim"); c.font = "13px sans-serif"; c.fillText(`wind ${wl.toFixed(1)} m/s`, 20, 30);
+  if (wl > 0.1) {
+    const L = 14 + wl * 6, ux = f.wind[0] / wl, uy = -f.wind[1] / wl;
+    c.strokeStyle = css("--violet"); c.lineWidth = 3; c.beginPath(); c.moveTo(60 - ux * L / 2, 70 - uy * L / 2); c.lineTo(60 + ux * L / 2, 70 + uy * L / 2); c.stroke();
+    c.beginPath(); c.arc(60 + ux * L / 2, 70 + uy * L / 2, 5, 0, 7); c.fillStyle = css("--violet"); c.fill();
+  }
+}
+function drawSide() {
+  const c = $("side").getContext("2d"), W = 1200, H = 375, n = ep.frames.length;
+  c.clearRect(0, 0, W, H);
+  const hmax = Math.max(80, ...ep.frames.map(f => Math.max(f.h, f.href))) * 1.1;
+  const X = i => 40 + (W - 60) * i / Math.max(1, n - 1), Y = h => H - 20 - (H - 40) * h / hmax;
+  c.fillStyle = "#3a2c1c"; c.fillRect(0, Y(0), W, H - Y(0));
+  c.fillStyle = css("--dim"); c.font = "12px sans-serif";
+  for (let h = 0; h <= hmax; h += 20) { c.fillText(h + " m", 2, Y(h) + 4); c.strokeStyle = "#151922"; c.beginPath(); c.moveTo(40, Y(h)); c.lineTo(W, Y(h)); c.stroke(); }
+  c.setLineDash([6, 5]); c.strokeStyle = "#8b93a3"; c.beginPath();
+  ep.frames.forEach((f, i) => i ? c.lineTo(X(i), Y(f.href)) : c.moveTo(X(i), Y(f.href))); c.stroke(); c.setLineDash([]);
+  c.strokeStyle = css("--blue"); c.lineWidth = 2; c.beginPath();
+  for (let i = 0; i <= k; i++) i ? c.lineTo(X(i), Y(ep.frames[i].h)) : c.moveTo(X(i), Y(ep.frames[i].h)); c.stroke();
+  c.fillStyle = "#fff"; c.beginPath(); c.arc(X(k), Y(ep.frames[k].h), 5, 0, 7); c.fill();
+}
+function drawHorizon() {
+  const c = $("horizon").getContext("2d"), f = ep.frames[k], R = 220;
+  const pitch = f.gamma + f.alpha, ppd = 6; // pixels per degree
+  c.save(); c.clearRect(0, 0, 440, 440); c.beginPath(); c.arc(R, R, R, 0, 7); c.clip();
+  c.translate(R, R); c.rotate(f.phi); c.translate(0, pitch * 180 / Math.PI * ppd);
+  c.fillStyle = css("--sky"); c.fillRect(-600, -1200, 1200, 1200);
+  c.fillStyle = css("--earth"); c.fillRect(-600, 0, 1200, 1200);
+  c.strokeStyle = "#fff"; c.lineWidth = 2; c.beginPath(); c.moveTo(-600, 0); c.lineTo(600, 0); c.stroke();
+  c.lineWidth = 1; c.font = "13px sans-serif"; c.fillStyle = "#fff";
+  for (let d = -30; d <= 30; d += 10) if (d) { const y = -d * ppd; c.beginPath(); c.moveTo(-40, y); c.lineTo(40, y); c.stroke(); c.fillText(d, 46, y + 4); }
+  c.restore();
+  c.strokeStyle = css("--amber"); c.lineWidth = 4; c.beginPath(); c.moveTo(R - 80, R); c.lineTo(R - 25, R); c.lineTo(R - 12, R + 12);
+  c.moveTo(R + 80, R); c.lineTo(R + 25, R); c.lineTo(R + 12, R + 12); c.stroke();
+  c.fillStyle = "#fff"; c.font = "bold 15px sans-serif"; c.textAlign = "center";
+  c.fillText(`bank ${(f.phi * 180 / Math.PI).toFixed(0)}°   α ${(f.alpha * 180 / Math.PI).toFixed(1)}°`, R, 405);
+  if (f.alpha > 14 * Math.PI / 180 && !f.ground) { c.fillStyle = css("--red"); c.font = "bold 28px sans-serif"; c.fillText("STALL", R, 90); }
+  c.textAlign = "left";
+}
+function draw() {
+  if (!ep) return;
+  const f = ep.frames[k], seg = ep.segs[f.leg];
+  drawMap(); drawSide(); drawHorizon();
+  $("t").value = k; $("tlabel").textContent = (k * ep.dt).toFixed(1) + " s";
+  $("sLeg").textContent = seg.name; $("sV").textContent = `${f.V.toFixed(1)} (${seg.v_ref})`;
+  $("sH").textContent = `${f.h.toFixed(0)} (${f.href.toFixed(0)})`; $("sVz").textContent = f.vz.toFixed(2);
+  $("sX").textContent = f.cross.toFixed(1); $("sR").textContent = f.total.toFixed(1);
+  f.action.forEach((v, i) => { setBar("a" + i, v, [css("--blue"), css("--violet"), css("--amber")][i]); $("av" + i).textContent = v.toFixed(2); });
+  setBar("rbar", f.reward * 5, f.reward >= 0 ? css("--green") : css("--red")); $("rval").textContent = f.reward.toFixed(3);
+}
+function tick(now) {
+  if (ep && playing && k < ep.frames.length - 1) {
+    acc += (now - last) / 1000 * (+$("speed").value);
+    const adv = Math.floor(acc / ep.dt); if (adv > 0) { k = Math.min(ep.frames.length - 1, k + adv); acc -= adv * ep.dt; draw(); }
+  }
+  last = now; requestAnimationFrame(tick);
+}
+// ---------- curves ----------
+function chart(id, xs, ys, title, color, yMin, yMax) {
+  const c = $(id).getContext("2d"), W = 600, H = 338; c.clearRect(0, 0, W, H);
+  c.fillStyle = css("--dim"); c.font = "13px sans-serif"; c.fillText(title, 10, 18);
+  const pts = xs.map((x, i) => [x, ys[i]]).filter(p => p[1] !== null);
+  if (!pts.length) { c.fillText("no episodes yet", W / 2 - 50, H / 2); return; }
+  const lo = yMin ?? Math.min(...pts.map(p => p[1])), hi = yMax ?? Math.max(...pts.map(p => p[1])), xm = Math.max(...xs);
+  const X = x => 45 + (W - 60) * x / xm, Y = y => H - 25 - (H - 55) * (y - lo) / Math.max(1e-9, hi - lo);
+  c.fillText(lo.toFixed(0), 4, Y(lo)); c.fillText(hi.toFixed(0), 4, Y(hi) + 10); c.fillText((xm / 1e6).toFixed(2) + "M steps", W - 90, H - 6);
+  c.strokeStyle = color; c.lineWidth = 2; c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(X(p[0]), Y(p[1])) : c.moveTo(X(p[0]), Y(p[1]))); c.stroke();
+}
+async function refreshCurves() {
+  const run = $("run").value; if (!run) return;
+  try {
+    const d = await api("/api/curves?run=" + encodeURIComponent(run));
+    chart("c1", d.steps, d.reward, "episode reward", css("--blue"));
+    chart("c2", d.steps, d.success, "success %", css("--green"), 0, 100);
+    chart("c3", d.steps, d.crash, "crash %", css("--red"), 0, 100);
+    $("cNote").textContent = `${d.episodes} episodes so far.`;
+  } catch (e) { $("cNote").textContent = e.message; }
+}
+$("go").onclick = newEpisode;
+$("play").onclick = () => { playing = !playing; $("play").textContent = playing ? "⏸" : "▶"; };
+$("t").oninput = e => { k = +e.target.value; draw(); };
+$("run").onchange = () => { fillCkpts(); refreshCurves(); };
+(async () => {
+  await loadRuns(false);
+  if (!runs.length) $("pilot").value = "autopilot";
+  refreshCurves(); newEpisode(); requestAnimationFrame(tick);
+  setInterval(async () => { await loadRuns(true); refreshCurves(); }, 5000);
+})();
+</script>
+</body>
+</html>
