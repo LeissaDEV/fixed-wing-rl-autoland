@@ -22,6 +22,15 @@ This is a **simplified simulator** (not a full 6-DOF flight model), and the base
 autopilot**, not ArduPilot or a well-tuned PID. Wind 4 and 8 rows are over 500 episodes, the wind 6 row over 100.
 The autopilot's wind 4 number is from 100 episodes.
 
+## Try the best model
+
+The trained `targon_land2` model is in this repo (`runs/targon_land2/`), so you can watch it without training anything.
+After the one-time setup at the bottom of this page:
+```bash
+python src/viewer.py                                              # pick run = targon_land2, pilot = RL, task = mission
+python src/evaluate.py runs/targon_land2 --wind 8 --gust 1.4      # RL vs autopilot vs random, 100 seeds
+```
+
 > The terminal commands are at the bottom of this page.
 
 ---
