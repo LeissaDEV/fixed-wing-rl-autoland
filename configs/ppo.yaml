@@ -1,5 +1,5 @@
 # PPO hyperparameters. Change ONE thing at a time and write down what happened.
-total_timesteps: 1000000   # per stage; see GUIDE.md for what each stage roughly needs
+total_timesteps: 1000000   # per stage (each stage needs a different amount; see the runs in README.md)
 n_envs: 8                  # parallel copies of the sky
 n_steps: 1024              # 8 * 1024 = 8192 samples per update (episodes are long here)
 batch_size: 512

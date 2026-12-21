@@ -6,7 +6,6 @@ But it is the first model I ever trained, so it means a lot to me.
 A small fixed-wing plane learns with PPO, in a simplified simulator, to take off from the runway, fly a fixed traffic
 pattern in wind and land back on the same runway. Below is the lab notebook of every run I trained, in order.
 
-> Setup, how the simulator works and the step-by-step training guide are in **[GUIDE.md](GUIDE.md)**.
 > The terminal commands are at the bottom of this page.
 
 ---
@@ -114,6 +113,13 @@ s1_cruise -> s1_wind -> s2_circuit -> s3_land -> s3_land_wind -> s4_takeoff -> s
 ---
 
 ## Terminal commands
+
+### One-time setup
+```bash
+python3 -m venv ~/.venvs/rover                # create the Python environment (outside the project folder)
+source ~/.venvs/rover/bin/activate
+pip install -r requirements.txt               # install the libraries (stable-baselines3, gymnasium, torch...)
+```
 
 ### First thing in every new terminal tab
 ```bash
