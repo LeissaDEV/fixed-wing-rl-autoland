@@ -230,6 +230,29 @@ Worth trying (change **one** thing at a time and write down the result):
 Write every run into a table (run name, what you changed, success/crash/sink, what you saw). Your runs are your lab notebook;
 `train.py` will not let you overwrite a run with the same name.
 
+### Teaching the flare (`w_flare`)
+
+If `--failures` shows that the last few failures are **hard landings**, watch them in the viewer. Often the plane
+follows the glide slope straight into the ground: nose down, throttle closed, no flare (often a gust just before touchdown).
+More training in more wind does not fix that by itself: a hard landing is rare, and the reward only says "bad" at the
+very end, so the network does not learn *which* of the last 30 decisions was wrong.
+
+`w_flare` gives it that signal during the flare itself. Below `flare_height` (5 m) on final:
+- the allowed sink rate shrinks with height: `flare_min_sink + flare_k * h` (1.5 m/s at 4 m, 1.0 at 2 m, 0.5 at touchdown),
+- every m/s faster than that costs `w_flare` per step,
+- the glide-slope altitude penalty is switched off there, because flaring means leaving the slope upwards.
+
+It is **off by default** (`w_flare: 0`), so older runs and configs behave exactly as before. The observation is the same,
+so you can fine-tune any earlier pilot. `configs/ppo_flare.yaml` has it on (mission, wind 6, gust 1.2):
+```bash
+python src/train.py --name targon_flare --config configs/ppo_flare.yaml --init runs/targon_w6 --steps 1000000
+python src/evaluate.py runs/targon_flare --wind 6 --gust 1.2 --failures
+python src/evaluate.py runs/targon_flare --wind 4 --gust 0.8
+```
+Compare with the run you started from on the **same** commands: success, `hard landing` count, and touchdown sink.
+Note: the `reward` column is not comparable between runs with and without `w_flare` (the reward itself changed).
+Then try `w_flare: 1.0` or `flare_height: 8` as a second experiment, one change at a time.
+
 ---
 
 ## Reading the curves
@@ -254,6 +277,7 @@ src/train.py            PPO training (--task, --init, --wind, --gust, --steps)
 src/evaluate.py         RL vs autopilot vs random, on the same seeds (--failures: seeds to replay)
 src/viewer.py           browser viewer, http://localhost:8001
 configs/ppo.yaml        PPO settings + env settings
+configs/ppo_flare.yaml  same, plus the flare reward (w_flare), mission in wind 6
 tests/test_env.py       physics and task tests
 ```
 
