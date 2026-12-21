@@ -1,0 +1,17 @@
+# PPO hyperparameters. Change ONE thing at a time and write down what happened.
+total_timesteps: 1000000   # per stage; see README for what each stage roughly needs
+n_envs: 8                  # parallel copies of the sky
+n_steps: 1024              # 8 * 1024 = 8192 samples per update (episodes are long here)
+batch_size: 512
+n_epochs: 10
+learning_rate: 0.0003
+gamma: 0.995               # episodes are long (up to 320 s): look further ahead than the rover (0.99)
+gae_lambda: 0.95
+clip_range: 0.2
+ent_coef: 0.0
+net_arch: [128, 128]
+seed: 0
+env:
+  task: cruise             # cruise -> circuit -> land -> takeoff -> mission
+  wind_max: 0.0            # start in calm air; then 3, then 5
+  gust_sigma: 0.0          # start 0; then 0.5, then 1.0
